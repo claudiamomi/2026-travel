@@ -63,6 +63,8 @@ nav button{flex:none;background:none;padding:0 12px;font-weight:700;color:var(--
 @media(prefers-reduced-motion:reduce){#shot{animation:none}}
 .save{text-align:center;font-weight:700;margin:14px 0}
 .acts{display:grid;gap:10px}
+.vhint{margin:0 0 4px;color:var(--soft);font-size:14px;line-height:1.6}
+#video[hidden]+.vhint{display:none}
 .note{color:var(--soft);font-size:14px;margin:18px 0 0}
 </style>
 </head>
@@ -95,6 +97,7 @@ nav button{flex:none;background:none;padding:0 12px;font-weight:700;color:var(--
   <div class="acts">
     <button class="line" id="skip" hidden>跳過動畫</button>
     <button class="go" id="video" hidden>存成影片</button>
+    <p class="vhint" id="vhint">存不了？點右上角 ⋯，用 Safari 或 Chrome 開啟再試。</p>
     <button class="line" id="share" hidden>存圖或分享</button>
     <button class="line" id="again">回去修改</button>
   </div>
@@ -573,15 +576,18 @@ async function play(me){
   $('skip').hidden=true;wrapping=wrap();
 }
 let wrapping=null;
+// iPhone／iPad 要走分享選單才能存進相簿；電腦和 Android 直接下載
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(IOS)$('vhint').textContent='按下後選「儲存影片」。存不了？點右上角 ⋯，用 Safari 開啟再試。';
 async function saveMovie(){
   const me=run;
   if(!movie){ // 跳過動畫的人：重播一次並錄下來
     $('video').hidden=true;await play(me);if(me!==run)return;$('shot').hidden=false;await wrapping;if(me!==run)return;
     $('tip').textContent=movie?'影片好了，按「存成影片」':'這次沒錄成，請長按圖片存圖';return;
   }
-  const done=ok=>{if(me===run)$('tip').textContent=ok?'影片已交給手機儲存，到相簿或下載檔案找找看':'這裡存不了影片，請長按圖片存圖'};
+  const done=ok=>{if(me===run)$('tip').textContent=!ok?'這裡存不了影片，請長按圖片存圖':IOS?'剛剛有選「儲存影片」的話，影片在相簿裡':'已送出下載，請到「下載」資料夾找 2026-travel.mp4'};
   try{
-    if(navigator.canShare&&navigator.canShare({files:[movie]})){await navigator.share({files:[movie]});return done(true)}
+    if(IOS&&navigator.canShare&&navigator.canShare({files:[movie]})){await navigator.share({files:[movie]});return done(true)}
   }catch(e){if(e.name==='AbortError')return}
   try{
     const d=self.claude&&claude.use?await claude.use('downloads'):null;   // 只有 Claude 試玩連結會用到
