@@ -50,11 +50,9 @@ nav button{flex:none;background:none;padding:0 12px;font-weight:700;color:var(--
 #dates h2{font-size:32px}
 #dates h2+p{margin:10px 0 0;color:var(--soft)}
 #dates h3{font-size:20px;font-weight:900;margin:24px 0 8px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:4px}
-.row label{font-size:14px;color:var(--soft)}
-.row input{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;color:var(--dark);background:#fff;border:0;border-radius:10px;padding:10px 12px;min-height:48px;color-scheme:light;-webkit-appearance:none;appearance:none}
+.row{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:10px;margin-bottom:4px;color:var(--soft)}
+.row input{display:block;width:100%;font:inherit;font-size:16px;color:var(--dark);background:#fff;border:0;border-radius:10px;padding:10px 12px;min-height:48px;color-scheme:light;-webkit-appearance:none;appearance:none}
 .row input:focus-visible{outline:3px solid var(--pin)}
-.row.bad input{box-shadow:inset 0 0 0 3px var(--pin)}
 .txt{background:none;color:var(--pin);font-weight:700;padding:0;margin-right:20px}
 /* 結果 */
 #result{padding:20px 20px 48px}
@@ -85,9 +83,9 @@ nav button{flex:none;background:none;padding:0 12px;font-weight:700;color:var(--
 
 <section id="dates" hidden>
   <h2>要加日期嗎？</h2>
-  <p>填了，飛機就照你的行程飛，還會算你在國外幾天。不想填就直接看結果。</p>
+  <p>填出發日就好，飛機會照你的行程飛。不想填就直接看結果。</p>
   <div id="dlist"></div>
-  <p class="note">連著玩的，下一站接上一站的日期填，會當成同一趟。日期不會上傳，但會出現在動畫和影片裡。</p>
+  <p class="note">日期不會上傳，但會出現在動畫和影片裡。</p>
   <div class="bar"><div><span id="dmsg" role="status"></span><button class="go" id="see"></button></div></div>
 </section>
 
@@ -408,42 +406,30 @@ Object.keys(REGIONS).forEach((r,i)=>{
     $('own').value='';count();paint(true)};
   const n=document.createElement('button');n.type='button';n.textContent='自己加';n.onclick=()=>h.scrollIntoView({behavior:calm?'auto':'smooth'});$('nav').append(n);
 }
-/* 日期（選填）：{地點:[{s:'2026-06-21',e:'2026-07-05'},…]}，只存在玩家手機 */
+/* 出發日（選填）：{地點:[{s:'2026-06-21'},…]}，只存在玩家手機 */
 let DATES={};try{DATES=JSON.parse(localStorage.getItem('trip2026dates')||'{}')||{}}catch{}
-const dayNo=d=>Math.round(Date.parse(d+'T00:00:00Z')/864e5), Y0=dayNo('2026-01-01'), Y1=dayNo('2026-12-31');
-const daysIn=x=>{const o=[];for(let d=Math.max(Y0,dayNo(x.s));d<=Math.min(Y1,dayNo(x.e));d++)o.push(d);return o};
-const md=d=>`${+d.slice(5,7)}/${+d.slice(8)}`, span=x=>x.s===x.e?md(x.s):`${md(x.s)}–${md(x.e)}`;
-const rowsOf=n=>Array.isArray(DATES[n])&&DATES[n].length?DATES[n]:(DATES[n]=[{s:'',e:''}]);
-const joined=(a,b)=>a.s&&b.s?dayNo(b.s)<=dayNo(a.e)+1:!a.s&&!b.s;   // 隔天以內接著去，當同一趟；都沒填就一路飛到底
+const dayNo=d=>Math.round(Date.parse(d+'T00:00:00Z')/864e5);
+const md=d=>`${+d.slice(5,7)}/${+d.slice(8)}`;
+const rowsOf=n=>Array.isArray(DATES[n])&&DATES[n].length?DATES[n]:(DATES[n]=[{s:''}]);
 function tripsOf(){
   const on=[],off=[];
-  for(const n of sel){const p=PLACES.find(p=>p.name===n),ok=rowsOf(n).filter(r=>r.s&&r.e&&r.s<=r.e);ok.length?ok.forEach(r=>on.push({p,s:r.s,e:r.e})):off.push({p})}
-  on.sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:a.e<b.e?-1:a.e>b.e?1:0);
-  return{list:[...on,...off],any:on.length>0,full:on.length>0&&!off.length};
+  for(const n of sel){const p=PLACES.find(p=>p.name===n),ok=rowsOf(n).filter(r=>r.s);ok.length?ok.forEach(r=>on.push({p,s:r.s})):off.push({p})}
+  on.sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:0);
+  return{list:[...on,...off],any:on.length>0};
 }
-const tripDays=()=>new Set(tripsOf().list.filter(x=>x.s).flatMap(daysIn)).size;
-function saveDates(){const o={};for(const n of sel){const r=rowsOf(n).filter(r=>r.s||r.e);if(r.length)o[n]=r}try{localStorage.setItem('trip2026dates',JSON.stringify(o))}catch{}
+function saveDates(){const o={};for(const n of sel){const r=rowsOf(n).filter(r=>r.s).map(r=>({s:r.s}));if(r.length)o[n]=r}try{localStorage.setItem('trip2026dates',JSON.stringify(o))}catch{}
   const f=Object.keys(o).length;$('dmsg').textContent=f?`${f} 個地方有日期`:'不填也可以';$('see').textContent=f?'照日期飛':'直接看結果'}
 function drawDates(){
   const box=$('dlist');box.textContent='';
   for(const n of sel){
     const h=document.createElement('h3');h.textContent=n;box.append(h);const rows=rowsOf(n);
-    rows.forEach((r,i)=>{const d=document.createElement('div');d.className='row';
-      const put=(k,txt)=>{const l=document.createElement('label'),x=document.createElement('input');l.textContent=txt;x.type='date';x.min='2025-12-01';x.max='2027-01-31';x.value=r[k];if(k==='e'&&r.s)x.min=r.s;
-        x.onchange=()=>{r[k]=x.value;d.classList.remove('bad');if(k==='s'){const e=d.querySelectorAll('input')[1];e.min=x.value||'2025-12-01'}saveDates()};l.append(x);d.append(l)};
-      put('s','出發');put('e','回國或離開');box.append(d);
+    rows.forEach((r,i)=>{const l=document.createElement('label'),x=document.createElement('input');l.className='row';l.textContent=rows.length>1?`第 ${i+1} 次出發`:'出發日';
+      x.type='date';x.min='2026-01-01';x.max='2026-12-31';x.value=r.s;x.onchange=()=>{r.s=x.value;saveDates()};l.append(x);box.append(l);
       if(rows.length>1){const b=document.createElement('button');b.type='button';b.className='txt';b.textContent='刪掉這次';b.onclick=()=>{rows.splice(i,1);drawDates()};box.append(b)}
     });
-    const b=document.createElement('button');b.type='button';b.className='txt';b.textContent=`＋ ${n}還去了一次`;b.onclick=()=>{rows.push({s:'',e:''});drawDates()};box.append(b);
+    const b=document.createElement('button');b.type='button';b.className='txt';b.textContent=`＋ ${n}還去了一次`;b.onclick=()=>{rows.push({s:''});drawDates()};box.append(b);
   }
   saveDates();
-}
-function checkDates(){   // 回傳有沒有問題
-  const divs=[...document.querySelectorAll('#dlist .row')];let k=0;
-  for(const n of sel) for(const r of rowsOf(n)){const d=divs[k++];
-    const m=r.s&&!r.e?`${n}還差回國日`:!r.s&&r.e?`${n}還差出發日`:r.s&&r.e&&r.e<r.s?`${n}的回國日比出發早`:'';
-    if(m){d.classList.add('bad');d.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});$('dmsg').textContent=m;return false}}
-  return true;
 }
 function show(id){for(const s of ['intro','pick','dates','result'])$(s).hidden=s!==id;scrollTo(0,0);spin=id==='intro'}
 
@@ -461,10 +447,8 @@ function poster(prog){
   drawMap(c,0,368,1080,600,fit(s,1080,600),s,prog,true);
   if(s.length){
     const col=(x,big,unit,cap)=>{c.fillStyle='#fff';c.font=`900 92px ${F}`;c.fillText(big,x,1076);const w=c.measureText(big).width;c.font=`700 34px ${F}`;c.fillText(unit,x+w+10,1076);c.fillStyle='#f3cdd2';c.font=`400 30px ${F}`;c.fillText(cap,x,1132)};
-    const full=tripsOf().full;
     col(64,String(s.length),'個地方',`${lands} 個國家／地區`);
-    if(full)col(350,String(tripDays()),'天','在國外');
-    if(far)col(full?620:480,nf(far.km).toLocaleString('en-US'),'公里',`最遠飛到${far.name}`);
+    if(far)col(480,nf(far.km).toLocaleString('en-US'),'公里',`最遠飛到${far.name}`);
     c.fillStyle='#fff';c.font=`400 32px ${F}`;
     const lines=[''];let used=0;
     for(const p of s){const l=lines.length-1,add=(lines[l]?'　':'')+p.name;
@@ -486,24 +470,23 @@ const dotsOf=(x0,x1,y0,y1,st)=>{const a=[];for(let y=y0;y<y1;y+=st)for(let x=x0,
 let WIDE=null,NEAR=null;
 const filmSeconds=(n,dated,sum)=>!n?8:dated?Math.min(20,Math.max(8,3.2+sum*.75)):Math.min(15,8+(n-1)*.9);   // 沒填日期 8–15 秒，有填最多 20 秒
 function makeFilm(){
-  const {list,any,full}=tripsOf(), trips=list.filter(x=>x.p.known), n=trips.length, t=titleOf(chosen()), all=sel.size;
+  const {list,any}=tripsOf(), trips=list.filter(x=>x.p.known), n=trips.length, t=titleOf(chosen()), all=sel.size;
   const home={name:'台灣',lon:TPE[1],lat:TPE[0]}, hv=vec(home.lon,home.lat), pts=trips.map(x=>vec(x.p.lon,x.p.lat));
   const near=n>0&&pts.every(v=>ang(v,hv)<27*rad), lo=near?1150:500, hi=near?2100:950;   // 只在附近玩就拉近看
   const dots=near?NEAR||(NEAR=dotsOf(70,185,-25,62,1.1)):WIDE||(WIDE=dotsOf(-30,330,-84,81,2.6));
   // 每一段飛行：去程、接續、回程
-  const legs=[],cnt={},seen=new Set(),lands=new Set(),days=new Set();
+  const legs=[],cnt={},seen=new Set(),lands=new Set();
   const leg=(a,b,side,more)=>{const A=vec(a.lon,a.lat),B=vec(b.lon,b.lat),w=ang(A,B);if(w<1e-3&&more.back)return;
     const lift=Math.min(.22,w*.16),c=[A[1]*B[2]-A[2]*B[1],A[2]*B[0]-A[0]*B[2],A[0]*B[1]-A[1]*B[0]],cl=Math.hypot(...c)||1;
     const path=Array.from({length:33},(_,k)=>{const u=k/32,h=1+lift*Math.sin(Math.PI*u),o=side*Math.sin(Math.PI*u);return mid(A,B,w,u).map((v,j)=>(v+c[j]/cl*o)*h)});
     let d=b.lon-a.lon;d-=360*Math.round(d/360);
     legs.push({a,b,A,B,path,d,wt:more.back?(w>1?1.1:.75):(w>1?2.1:1.5),fr:more.back?.92:.7,R:Math.min(hi,Math.max(lo,330/Math.sin(Math.max(.05,Math.min(w,Math.PI*.9)/2)))),...more})};
   let at=home;
-  trips.forEach((x,i)=>{const p=x.p,next=trips[i+1],k=cnt[p.name]=(cnt[p.name]||0)+1,side=((k-1)%2?1:-1)*Math.ceil((k-1)/2)*.02;
-    const fresh=!lands.has(p.country);lands.add(p.country);seen.add(p.name);if(x.s)daysIn(x).forEach(d=>days.add(d));
-    const inf={p,x,k,nth:fresh?lands.size:0,no:i+1,done:seen.size,days:days.size};
-    leg(at,p,at===home?side:0,inf);
-    if(next&&joined(x,next))at=p;
-    else{leg(p,home,at===home?-side:0,{...inf,back:true,same:at===home});at=home}});
+  trips.forEach((x,i)=>{const p=x.p,k=cnt[p.name]=(cnt[p.name]||0)+1,side=((k-1)%2?1:-1)*Math.ceil((k-1)/2)*.02;
+    const fresh=!lands.has(p.country);lands.add(p.country);seen.add(p.name);
+    const inf={p,x,k,nth:fresh?lands.size:0,no:i+1,done:seen.size};
+    leg(at,p,at===home?side:0,inf);at=p;
+    if(x.s||i===n-1){leg(p,home,-side,{...inf,back:true,same:true});at=home}});   // 有填日期：每一站都飛回台灣；沒填：連著飛，最後一站才回台灣
   const m=legs.length,sum=legs.reduce((s,l)=>s+l.wt,0),T=filmSeconds(n,any,sum),I=1.1,O=2.1;
   let clock=I;for(const l of legs){l.at=clock;l.dur=l.wt/sum*(T-I-O);clock+=l.dur}
   const c=$('film').getContext('2d'),CX=540,CY=770,cam={lon:home.lon,lat:18,R:n?(near?1500:620):395};
@@ -543,15 +526,15 @@ function makeFilm(){
     // 上方文字（底色帶跟結果圖一致）
     c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle='#7a1e2c';c.fillRect(0,0,1080,368);
     c.fillStyle='#f3cdd2';c.font=`700 38px ${F}`;c.fillText('我的 2026 旅遊回顧',64,96);
-    const goHome=g&&g.back&&!g.x.s;   // 沒填日期的，最後一段才是回台灣
+    const goHome=g&&g.back&&!g.x.s&&g.no===n;   // 沒填日期的，最後一趟回程收尾
     const big=end?t[0]:goHome?'回台灣':g?g.p.name:n?'從台灣出發':all?'飛往秘境':'還沒起飛';
-    const sub=end?t[1]:goHome?'今年就飛到這裡。':g?(g.x.s?span(g.x)+(g.k>1?`，今年第 ${g.k} 次`:''):`第 ${g.no} 站${g.nth?`，今年第 ${g.nth} 個國家／地區`:`，又來${g.p.country}`}`):n?(any?`今年一共飛 ${n} 趟`:`今年一共 ${n} 站`):all?'地圖上還找不到這裡。':'地球轉了一圈，你還在台灣。';
+    const sub=end?t[1]:goHome?'今年就飛到這裡。':g?(g.x.s?md(g.x.s)+' 出發'+(g.k>1?`，今年第 ${g.k} 次`:''):`第 ${g.no} 站${g.nth?`，今年第 ${g.nth} 個國家／地區`:`，又來${g.p.country}`}`):n?(trips.every(x=>x.s)?`今年一共飛 ${n} 趟`:`今年一共 ${n} 站`):all?'地圖上還找不到這裡。':'地球轉了一圈，你還在台灣。';
     c.fillStyle='#ffd54a';fit1(big,140,952);c.fillText(big,58,238);
     c.fillStyle='#fff';c.font=`700 42px ${F}`;c.fillText(sub,64,318);
     // 下方計數
     const last=g?(g.back||u>=1?g:legs.slice(0,i).reverse().find(l=>!l.back)):null, num=(x,v,unit)=>{c.fillStyle='#fff';c.font=`900 92px ${F}`;c.fillText(String(v),x,1292);const w=c.measureText(String(v)).width;c.font=`700 34px ${F}`;c.fillText(unit,x+10+w,1292)};
     c.fillStyle='#7a1e2c';c.fillRect(0,1172,1080,178);
-    num(64,end?all:last?last.done:0,'個地方'); if(full)num(420,end?tripDays():last?last.days:0,'天在國外');
+    num(64,end?all:last?last.done:0,'個地方');
     c.fillStyle='#f3cdd2';c.font=`400 28px ${F}`;c.textAlign='right';c.fillText(HANDLE,1016,1306);
   }};
 }
@@ -626,7 +609,7 @@ async function result(){
 $('share').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
 $('start').onclick=()=>{warm();show('pick');view=null;count();paint()};
 $('done').onclick=()=>{if(!sel.size)return result();drawDates();show('dates')};
-$('see').onclick=()=>{if(checkDates())result()};
+$('see').onclick=()=>{result()};
 $('video').onclick=saveMovie;
 $('skip').onclick=()=>{skip=true};
 $('again').onclick=()=>{run++;show('pick');view=null;paint()};
